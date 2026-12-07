@@ -43,7 +43,16 @@
     }
     h1 { font-size: 1.25rem; letter-spacing: 0.5px; }
     h1 span { color: var(--cyan); }
-    .meta { font-size: 0.8rem; color: var(--muted); display: flex; gap: 14px; align-items: center; }
+    .meta { font-size: 0.8rem; color: var(--muted); display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+    .attr-pill {
+      background: rgba(56, 189, 248, 0.12);
+      color: var(--cyan);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 700;
+    }
     .btn {
       background: var(--panel-2);
       color: var(--cyan);
@@ -132,6 +141,7 @@
         <h1>SOL<span>PULSE</span> // Solana Liquidity &amp; Anomaly Terminal</h1>
       </div>
       <div class="meta">
+        <span class="attr-pill">Data by Coingecko API</span>
         <span id="feedStatus">Connecting to CoinGecko Analyst API...</span>
         <button class="btn" onclick="loadData()">Refresh Feed</button>
         <button class="btn" onclick="exportCSV()">Export CSV</button>
@@ -163,6 +173,12 @@
 
     <div class="controls">
       <input type="text" id="searchInput" placeholder="Filter by token or symbol..." oninput="renderTable()" />
+      <select id="assetClassFilter" onchange="renderTable()">
+        <option value="ALL">All Asset Classes</option>
+        <option value="STABLE">Stablecoins (USD/EUR/Yield)</option>
+        <option value="TOKENIZED">Tokenized Equities &amp; Assets</option>
+        <option value="ECOSYSTEM">Ecosystem &amp; Volatile Tokens</option>
+      </select>
       <select id="signalFilter" onchange="renderTable()">
         <option value="ALL">All Signals</option>
         <option value="ACTIVE">Actionable Signals Only</option>
@@ -203,7 +219,7 @@
     </div>
 
     <footer>
-      <span>Data Engine: CoinGecko Analyst API v3 (Server-Side Proxy • Zero Key Exposure)</span>
+      <span>Data by Coingecko API • Server-Side Analyst Proxy • Zero Client Key Exposure</span>
       <span id="lastUpdated">Last sync: —</span>
     </footer>
   </div>
@@ -227,6 +243,18 @@
       if (sig === "ELEVATED FLOW") return "sig-elev";
       return "sig-norm";
     };
+
+    function classifyAsset(t) {
+      const sym = (t.symbol || "").toUpperCase();
+      const name = (t.name || "").toLowerCase();
+      if (["USDT", "USDC", "USDS", "USDE", "DAI", "PYUSD", "EURC", "SOFID", "RLUSD"].includes(sym) || name.includes("usd") || name.includes("stable")) {
+        return "STABLE";
+      }
+      if (name.includes("xstock") || name.includes("tokenized") || name.includes("securities") || ["COINX", "SPCX", "NVDAX", "TSLAX"].includes(sym)) {
+        return "TOKENIZED";
+      }
+      return "ECOSYSTEM";
+    }
 
     async function loadData() {
       const statusEl = document.getElementById("feedStatus");
@@ -263,12 +291,14 @@
 
     function renderTable() {
       const q = document.getElementById("searchInput").value.trim().toLowerCase();
+      const assetClass = document.getElementById("assetClassFilter").value;
       const sigFilter = document.getElementById("signalFilter").value;
       const sortKey = document.getElementById("sortBy").value;
 
       let rows = allTokens.filter((t) => {
         const matchText = t.name.toLowerCase().includes(q) || t.symbol.toLowerCase().includes(q);
         if (!matchText) return false;
+        if (assetClass !== "ALL" && classifyAsset(t) !== assetClass) return false;
         if (sigFilter === "ALL") return true;
         if (sigFilter === "ACTIVE") return t.signal !== "NORMAL";
         return t.signal === sigFilter;
