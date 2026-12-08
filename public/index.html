@@ -1,134 +1,434 @@
-export default {
-  async fetch(request, env) {
-    const url = new URL(request.url);
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SolPulse | Solana Onchain Execution &amp; Liquidity Risk Terminal</title>
+  <style>
+    :root {
+      --bg: #070b14;
+      --panel: #0f1624;
+      --panel-2: #151f32;
+      --border: #1e2d4a;
+      --text: #e2e8f0;
+      --muted: #8b9bb4;
+      --green: #10b981;
+      --red: #ef4444;
+      --cyan: #38bdf8;
+      --amber: #f59e0b;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .wrap { max-width: 1320px; margin: 0 auto; padding: 20px; }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding-bottom: 18px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 20px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .dot {
+      width: 10px; height: 10px; border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 10px var(--green);
+    }
+    h1 { font-size: 1.22rem; letter-spacing: 0.4px; }
+    h1 span { color: var(--cyan); }
+    .meta { font-size: 0.8rem; color: var(--muted); display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+    .attr-pill {
+      background: rgba(56, 189, 248, 0.12);
+      color: var(--cyan);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 700;
+    }
+    .btn {
+      background: var(--panel-2);
+      color: var(--cyan);
+      border: 1px solid var(--border);
+      padding: 7px 14px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-family: inherit;
+      font-size: 0.82rem;
+    }
+    .btn:hover { border-color: var(--cyan); }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+    .kpi {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+    }
+    .kpi-label { font-size: 0.75rem; color: var(--muted); text-transform: uppercase; }
+    .kpi-val { font-size: 1.42rem; font-weight: 700; margin-top: 6px; }
+    .kpi-sub { font-size: 0.78rem; color: var(--cyan); margin-top: 4px; }
+    .section-title {
+      font-size: 0.92rem;
+      color: var(--cyan);
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      margin: 22px 0 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 14px;
+      align-items: center;
+    }
+    input, select {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 8px 12px;
+      border-radius: 6px;
+      font-family: inherit;
+      font-size: 0.85rem;
+    }
+    .table-box {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow-x: auto;
+      margin-bottom: 22px;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
+    th, td { padding: 11px 13px; text-align: right; border-bottom: 1px solid var(--border); }
+    th:first-child, td:first-child, th:nth-child(2), td:nth-child(2) { text-align: left; }
+    th {
+      background: var(--panel-2);
+      color: var(--muted);
+      font-size: 0.73rem;
+      text-transform: uppercase;
+    }
+    tr:hover { background: rgba(56, 189, 248, 0.04); }
+    .token-cell { display: flex; align-items: center; gap: 10px; }
+    .token-cell img { width: 22px; height: 22px; border-radius: 50%; }
+    .pos { color: var(--green); }
+    .neg { color: var(--red); }
+    .warn { color: var(--amber); }
+    .badge {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 4px;
+      font-size: 0.71rem;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .sig-surge { background: rgba(16, 185, 129, 0.16); color: var(--green); border: 1px solid rgba(16, 185, 129, 0.4); }
+    .sig-break { background: rgba(56, 189, 248, 0.16); color: var(--cyan); border: 1px solid rgba(56, 189, 248, 0.4); }
+    .sig-rot { background: rgba(239, 68, 68, 0.16); color: var(--red); border: 1px solid rgba(239, 68, 68, 0.4); }
+    .sig-elev { background: rgba(245, 158, 11, 0.16); color: var(--amber); border: 1px solid rgba(245, 158, 11, 0.4); }
+    .sig-norm { background: rgba(139, 155, 180, 0.12); color: var(--muted); }
+    .status-bar { padding: 24px; text-align: center; color: var(--muted); }
+    footer { margin-top: 18px; font-size: 0.76rem; color: var(--muted); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="brand">
+        <div class="dot"></div>
+        <h1>SOL<span>PULSE</span> // Solana Onchain Execution &amp; Risk Terminal</h1>
+      </div>
+      <div class="meta">
+        <span class="attr-pill">Data by Coingecko API</span>
+        <span id="feedStatus">Connecting to CoinGecko Analyst API...</span>
+        <button class="btn" onclick="loadData()">Refresh Feed</button>
+        <button class="btn" onclick="exportCSV()">Export CSV</button>
+      </div>
+    </header>
 
-    if (url.pathname === "/api/market") {
-      if (!env.COINGECKO_API_KEY) {
-        return new Response(
-          JSON.stringify({ error: "COINGECKO_API_KEY is missing in environment variables." }),
-          { status: 500, headers: { "Content-Type": "application/json" } }
-        );
+    <div class="kpi-grid">
+      <div class="kpi">
+        <div class="kpi-label">Tracked Solana 24h Volume</div>
+        <div class="kpi-val" id="kpiVol">—</div>
+        <div class="kpi-sub">Top 50 Solana Ecosystem Assets</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Highest Turnover (Vol/MCap)</div>
+        <div class="kpi-val" id="kpiRatio">—</div>
+        <div class="kpi-sub" id="kpiRatioToken">—</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Top Onchain Pool Liquidity</div>
+        <div class="kpi-val" id="kpiPoolLiq">—</div>
+        <div class="kpi-sub" id="kpiPoolName">—</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Active Liquidity Signals</div>
+        <div class="kpi-val" id="kpiSignals">—</div>
+        <div class="kpi-sub">Surges, Breakouts &amp; Risk Regimes</div>
+      </div>
+    </div>
+
+    <div class="section-title">
+      <span>1. Live Solana DEX Onchain Pools &amp; $10K Execution Slippage Monitor</span>
+      <span style="font-size:0.75rem;color:var(--muted);">Source: CoinGecko Onchain Solana Network Endpoint</span>
+    </div>
+    <div class="table-box">
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Solana Pool</th>
+            <th>DEX</th>
+            <th>Pool TVL (Reserve)</th>
+            <th>24h Pool Vol</th>
+            <th>24h Chg</th>
+            <th>24h Buys / Sells</th>
+            <th>Buy Pressure</th>
+            <th>Est. $10K Slippage</th>
+          </tr>
+        </thead>
+        <tbody id="poolsBody">
+          <tr><td colspan="9" class="status-bar">Loading Solana onchain DEX liquidity pools...</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="section-title">
+      <span>2. Solana Ecosystem Liquidity &amp; Risk Screener</span>
+      <span style="font-size:0.75rem;color:var(--muted);">Turnover Anomaly &amp; Volatility Risk Classification</span>
+    </div>
+    <div class="controls">
+      <input type="text" id="searchInput" placeholder="Filter by token or symbol..." oninput="renderTable()" />
+      <select id="assetClassFilter" onchange="renderTable()">
+        <option value="ALL">All Asset Classes</option>
+        <option value="STABLE">Stablecoins (USD/EUR/Yield)</option>
+        <option value="TOKENIZED">Tokenized Equities &amp; RWA</option>
+        <option value="ECOSYSTEM">Ecosystem &amp; Volatile Tokens</option>
+      </select>
+      <select id="signalFilter" onchange="renderTable()">
+        <option value="ALL">All Signals</option>
+        <option value="ACTIVE">Actionable Signals Only</option>
+        <option value="LIQUIDITY SURGE">Liquidity Surge</option>
+        <option value="1H BREAKOUT">1h Breakout</option>
+        <option value="HEAVY ROTATION">Heavy Rotation</option>
+      </select>
+      <select id="sortBy" onchange="renderTable()">
+        <option value="anomaly_score">Sort: Anomaly Score</option>
+        <option value="vol_mcap_ratio">Sort: Vol/MCap %</option>
+        <option value="volume_24h">Sort: 24h Volume</option>
+        <option value="chg_1h">Sort: 1h Change %</option>
+        <option value="chg_24h">Sort: 24h Change %</option>
+      </select>
+    </div>
+
+    <div class="table-box">
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Asset</th>
+            <th>Price (USD)</th>
+            <th>1h %</th>
+            <th>24h %</th>
+            <th>7d %</th>
+            <th>24h Volume</th>
+            <th>Market Cap</th>
+            <th>Vol/MCap</th>
+            <th>Score</th>
+            <th>Risk Tier</th>
+            <th>Signal</th>
+          </tr>
+        </thead>
+        <tbody id="tableBody">
+          <tr><td colspan="12" class="status-bar">Loading real-time Solana ecosystem telemetry...</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <footer>
+      <span>Data by Coingecko API • Onchain Solana Pools + Market Screener • Zero Client Key Exposure</span>
+      <span id="lastUpdated">Last sync: —</span>
+    </footer>
+  </div>
+
+  <script>
+    let allTokens = [];
+    let allPools = [];
+
+    const fmtUsd = (n) => {
+      if (n >= 1e9) return "$" + (n / 1e9).toFixed(2) + "B";
+      if (n >= 1e6) return "$" + (n / 1e6).toFixed(2) + "M";
+      if (n >= 1e3) return "$" + (n / 1e3).toFixed(1) + "K";
+      return "$" + Number(n).toLocaleString(undefined, { maximumFractionDigits: 6 });
+    };
+
+    const fmtPct = (v) => `<span class="${v >= 0 ? 'pos' : 'neg'}">${v >= 0 ? '+' : ''}${v.toFixed(2)}%</span>`;
+
+    const badgeClass = (sig) => {
+      if (sig === "LIQUIDITY SURGE") return "sig-surge";
+      if (sig === "1H BREAKOUT") return "sig-break";
+      if (sig === "HEAVY ROTATION") return "sig-rot";
+      if (sig === "ELEVATED FLOW") return "sig-elev";
+      return "sig-norm";
+    };
+
+    const riskClass = (tier) => {
+      if (tier === "HIGH VOLATILITY") return "sig-rot";
+      if (tier === "ELEVATED RISK") return "sig-elev";
+      return "sig-surge";
+    };
+
+    function classifyAsset(t) {
+      const sym = (t.symbol || "").toUpperCase();
+      const name = (t.name || "").toLowerCase();
+      if (["USDT", "USDC", "USDS", "USDE", "DAI", "PYUSD", "EURC", "SOFID", "RLUSD"].includes(sym) || name.includes("usd") || name.includes("stable")) {
+        return "STABLE";
       }
+      if (name.includes("xstock") || name.includes("tokenized") || name.includes("securities") || ["COINX", "SPCX", "NVDAX", "TSLAX"].includes(sym)) {
+        return "TOKENIZED";
+      }
+      return "ECOSYSTEM";
+    }
 
-      const headers = {
-        "x-cg-pro-api-key": env.COINGECKO_API_KEY,
-        "Accept": "application/json"
-      };
-
+    async function loadData() {
+      const statusEl = document.getElementById("feedStatus");
+      statusEl.textContent = "Syncing live Solana onchain telemetry...";
       try {
-        const [marketsRes, poolsRes] = await Promise.all([
-          fetch(
-            "https://pro-api.coingecko.com/api/v3/coins/markets?vs_currency=usd&category=solana-ecosystem&order=volume_desc&per_page=50&page=1&sparkline=false&price_change_percentage=1h,24h,7d",
-            { headers }
-          ),
-          fetch(
-            "https://pro-api.coingecko.com/api/v3/onchain/networks/solana/trending_pools?include=base_token,dex&page=1",
-            { headers }
-          )
-        ]);
-
-        if (!marketsRes.ok) {
-          const errText = await marketsRes.text();
-          return new Response(
-            JSON.stringify({ error: "CoinGecko API error", status: marketsRes.status, details: errText }),
-            { status: marketsRes.status, headers: { "Content-Type": "application/json" } }
-          );
-        }
-
-        const markets = await marketsRes.json();
-        const poolsPayload = poolsRes.ok ? await poolsRes.json() : { data: [] };
-
-        const analyzed = markets.map((coin) => {
-          const mcap = coin.market_cap || 0;
-          const vol = coin.total_volume || 0;
-          const volMcapRatio = mcap > 0 ? (vol / mcap) * 100 : 0;
-          const chg1h = coin.price_change_percentage_1h_in_currency || 0;
-          const chg24h = coin.price_change_percentage_24h_in_currency || 0;
-          const chg7d = coin.price_change_percentage_7d_in_currency || 0;
-
-          const turnoverScore = Math.min(volMcapRatio * 1.4, 55);
-          const momentumScore = Math.min(Math.abs(chg1h) * 4 + Math.abs(chg24h) * 0.6, 45);
-          const anomalyScore = Math.round(turnoverScore + momentumScore);
-
-          // Execution & liquidity risk rating based on depth & intraday volatility
-          let riskTier = "LOW RISK";
-          if (mcap < 20_000_000 || Math.abs(chg24h) > 25) riskTier = "HIGH VOLATILITY";
-          else if (volMcapRatio > 80 || Math.abs(chg24h) > 12) riskTier = "ELEVATED RISK";
-
-          let signal = "NORMAL";
-          if (volMcapRatio >= 25 && chg24h > 3) signal = "LIQUIDITY SURGE";
-          else if (chg1h >= 2.5 && chg24h > 0) signal = "1H BREAKOUT";
-          else if (volMcapRatio >= 18 && chg24h < -3) signal = "HEAVY ROTATION";
-          else if (anomalyScore >= 50) signal = "ELEVATED FLOW";
-
-          return {
-            id: coin.id,
-            symbol: coin.symbol.toUpperCase(),
-            name: coin.name,
-            image: coin.image,
-            price: coin.current_price,
-            market_cap: mcap,
-            volume_24h: vol,
-            vol_mcap_ratio: Number(volMcapRatio.toFixed(2)),
-            chg_1h: Number(chg1h.toFixed(2)),
-            chg_24h: Number(chg24h.toFixed(2)),
-            chg_7d: Number(chg7d.toFixed(2)),
-            anomaly_score: anomalyScore,
-            risk_tier: riskTier,
-            signal
-          };
-        });
-
-        const onchainPools = (poolsPayload.data || []).slice(0, 12).map((p) => {
-          const attr = p.attributes || {};
-          const reserveUsd = parseFloat(attr.reserve_in_usd || "0");
-          const vol24h = parseFloat((attr.volume_usd && attr.volume_usd.h24) || "0");
-          const priceChg24h = parseFloat((attr.price_change_percentage && attr.price_change_percentage.h24) || "0");
-          const txns24h = (attr.transactions && attr.transactions.h24) || { buys: 0, sells: 0 };
-          const dexId = (p.relationships && p.relationships.dex && p.relationships.dex.data && p.relationships.dex.data.id) || "solana-dex";
-
-          // Constant-product AMM slippage estimate for a $10,000 market order: ~ orderSize / (2 * reserveUsd)
-          const estSlippage10k = reserveUsd > 0 ? Math.min((10000 / (2 * reserveUsd)) * 100, 99.9) : 99.9;
-          const totalTx = (txns24h.buys || 0) + (txns24h.sells || 0);
-          const buyRatio = totalTx > 0 ? Math.round(((txns24h.buys || 0) / totalTx) * 100) : 50;
-
-          return {
-            name: attr.name || "Unknown Pool",
-            address: attr.address || "",
-            dex: dexId.toUpperCase(),
-            reserve_usd: reserveUsd,
-            volume_24h: vol24h,
-            price_chg_24h: Number(priceChg24h.toFixed(2)),
-            buys_24h: txns24h.buys || 0,
-            sells_24h: txns24h.sells || 0,
-            buy_pressure_pct: buyRatio,
-            est_slippage_10k: Number(estSlippage10k.toFixed(3))
-          };
-        });
-
-        return new Response(
-          JSON.stringify({
-            updated_at: new Date().toISOString(),
-            source: "CoinGecko Analyst API v3 (Onchain Solana Pools + Market Telemetry)",
-            tokens: analyzed,
-            pools: onchainPools
-          }),
-          {
-            status: 200,
-            headers: {
-              "Content-Type": "application/json",
-              "Cache-Control": "public, max-age=45"
-            }
-          }
-        );
-      } catch (err) {
-        return new Response(
-          JSON.stringify({ error: "Server proxy failure", message: err.message }),
-          { status: 500, headers: { "Content-Type": "application/json" } }
-        );
+        const res = await fetch("/api/market");
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "API error");
+        allTokens = data.tokens || [];
+        allPools = data.pools || [];
+        updateKPIs();
+        renderPools();
+        renderTable();
+        statusEl.textContent = "Analyst Feed: LIVE";
+        document.getElementById("lastUpdated").textContent = "Last sync: " + new Date(data.updated_at).toLocaleTimeString();
+      } catch (e) {
+        statusEl.textContent = "Feed Error: " + e.message;
+        document.getElementById("tableBody").innerHTML = `<tr><td colspan="12" class="status-bar">Error loading market data: ${e.message}</td></tr>`;
       }
     }
 
-    return env.ASSETS.fetch(request);
-  }
-};
+    function updateKPIs() {
+      if (!allTokens.length) return;
+      const totalVol = allTokens.reduce((acc, t) => acc + t.volume_24h, 0);
+      const topRatio = [...allTokens].sort((a, b) => b.vol_mcap_ratio - a.vol_mcap_ratio)[0];
+      const activeCount = allTokens.filter((t) => t.signal !== "NORMAL").length;
+
+      document.getElementById("kpiVol").textContent = fmtUsd(totalVol);
+      document.getElementById("kpiRatio").textContent = topRatio.vol_mcap_ratio + "%";
+      document.getElementById("kpiRatioToken").textContent = `${topRatio.name} (${topRatio.symbol})`;
+      document.getElementById("kpiSignals").textContent = activeCount + " / " + allTokens.length;
+
+      if (allPools.length) {
+        const deepest = [...allPools].sort((a, b) => b.reserve_usd - a.reserve_usd)[0];
+        document.getElementById("kpiPoolLiq").textContent = fmtUsd(deepest.reserve_usd);
+        document.getElementById("kpiPoolName").textContent = `${deepest.name} (${deepest.dex})`;
+      }
+    }
+
+    function renderPools() {
+      const tbody = document.getElementById("poolsBody");
+      if (!allPools.length) {
+        tbody.innerHTML = `<tr><td colspan="9" class="status-bar">No trending Solana pools returned.</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = allPools.map((p, idx) => {
+        const slipClass = p.est_slippage_10k > 1.0 ? "neg" : p.est_slippage_10k > 0.25 ? "warn" : "pos";
+        return `
+          <tr>
+            <td>${idx + 1}</td>
+            <td><strong>${p.name}</strong></td>
+            <td><span class="badge sig-break">${p.dex}</span></td>
+            <td>${fmtUsd(p.reserve_usd)}</td>
+            <td>${fmtUsd(p.volume_24h)}</td>
+            <td>${fmtPct(p.price_chg_24h)}</td>
+            <td><span class="pos">${p.buys_24h}</span> / <span class="neg">${p.sells_24h}</span></td>
+            <td><strong>${p.buy_pressure_pct}%</strong></td>
+            <td class="${slipClass}"><strong>${p.est_slippage_10k}%</strong></td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function renderTable() {
+      const q = document.getElementById("searchInput").value.trim().toLowerCase();
+      const assetClass = document.getElementById("assetClassFilter").value;
+      const sigFilter = document.getElementById("signalFilter").value;
+      const sortKey = document.getElementById("sortBy").value;
+
+      let rows = allTokens.filter((t) => {
+        const matchText = t.name.toLowerCase().includes(q) || t.symbol.toLowerCase().includes(q);
+        if (!matchText) return false;
+        if (assetClass !== "ALL" && classifyAsset(t) !== assetClass) return false;
+        if (sigFilter === "ALL") return true;
+        if (sigFilter === "ACTIVE") return t.signal !== "NORMAL";
+        return t.signal === sigFilter;
+      });
+
+      rows.sort((a, b) => b[sortKey] - a[sortKey]);
+
+      const tbody = document.getElementById("tableBody");
+      if (!rows.length) {
+        tbody.innerHTML = `<tr><td colspan="12" class="status-bar">No tokens match current filter.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = rows.map((t, idx) => `
+        <tr>
+          <td>${idx + 1}</td>
+          <td>
+            <div class="token-cell">
+              <img src="${t.image}" alt="${t.symbol}" loading="lazy" />
+              <div><strong>${t.symbol}</strong> <span style="color:var(--muted)">${t.name}</span></div>
+            </div>
+          </td>
+          <td>${fmtUsd(t.price)}</td>
+          <td>${fmtPct(t.chg_1h)}</td>
+          <td>${fmtPct(t.chg_24h)}</td>
+          <td>${fmtPct(t.chg_7d)}</td>
+          <td>${fmtUsd(t.volume_24h)}</td>
+          <td>${fmtUsd(t.market_cap)}</td>
+          <td><strong>${t.vol_mcap_ratio}%</strong></td>
+          <td><strong>${t.anomaly_score}</strong></td>
+          <td><span class="badge ${riskClass(t.risk_tier)}">${t.risk_tier}</span></td>
+          <td><span class="badge ${badgeClass(t.signal)}">${t.signal}</span></td>
+        </tr>
+      `).join("");
+    }
+
+    function exportCSV() {
+      if (!allTokens.length) return;
+      const headers = ["Symbol,Name,Price_USD,Chg_1h_Pct,Chg_24h_Pct,Chg_7d_Pct,Volume_24h,Market_Cap,Vol_MCap_Ratio,Anomaly_Score,Risk_Tier,Signal"];
+      const lines = allTokens.map(t =>
+        [t.symbol, `"${t.name}"`, t.price, t.chg_1h, t.chg_24h, t.chg_7d, t.volume_24h, t.market_cap, t.vol_mcap_ratio, t.anomaly_score, t.risk_tier, t.signal].join(",")
+      );
+      const blob = new Blob([headers.concat(lines).join("\n")], { type: "text/csv" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `solpulse_solana_telemetry_${new Date().toISOString().slice(0,10)}.csv`;
+      a.click();
+    }
+
+    loadData();
+  </script>
+</body>
+</html>
